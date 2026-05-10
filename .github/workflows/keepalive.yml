@@ -1,0 +1,42 @@
+name: Keep HOI Menu Alive
+
+on:
+  schedule:
+    # Runs every minute — GitHub Actions will execute this throughout the day.
+    # The script itself checks if we're within 11:00 AM – 9:45 PM ET before pinging.
+    - cron: "* * * * *"
+  workflow_dispatch: # Also allows manual trigger from GitHub UI
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+
+    steps:
+      - name: Ping during active hours (11:00 AM – 9:45 PM ET)
+        run: |
+          # Get current hour and minute in Eastern Time
+          HOUR=$(TZ="America/New_York" date +%-H)
+          MINUTE=$(TZ="America/New_York" date +%-M)
+          CURRENT=$(( HOUR * 60 + MINUTE ))
+
+          # 11:00 AM ET = 660 minutes into the day
+          # 9:45 PM ET  = 1305 minutes into the day
+          START=660
+          END=1305
+
+          if [ "$CURRENT" -ge "$START" ] && [ "$CURRENT" -lt "$END" ]; then
+            echo "✅ Active hours — $(TZ='America/New_York' date '+%I:%M %p ET')"
+
+            # First ping
+            STATUS=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 https://hoi-menu.onrender.com)
+            echo "Ping 1 → HTTP $STATUS at $(TZ='America/New_York' date '+%I:%M:%S %p ET')"
+
+            # Wait 30 seconds, then ping again
+            sleep 30
+
+            STATUS=$(curl -o /dev/null -s -w "%{http_code}" --max-time 15 https://hoi-menu.onrender.com)
+            echo "Ping 2 → HTTP $STATUS at $(TZ='America/New_York' date '+%I:%M:%S %p ET')"
+          else
+            echo "💤 Outside active hours — $(TZ='America/New_York' date '+%I:%M %p ET'). Skipping."
+          fi
